@@ -32,9 +32,13 @@ jobs:
           - os: ubuntu-latest
             script: dist:linux
             files: dist/*.AppImage dist/*.deb
+            artifacts: |
+              dist/*.AppImage
+              dist/*.deb
           - os: macos-latest
             script: dist:mac
             files: dist/*.dmg
+            artifacts: dist/*.dmg
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -46,10 +50,12 @@ jobs:
       - run: npm run ${{ matrix.script }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - run: ls -la dist
       - uses: actions/upload-artifact@v4
         with:
           name: rotor-${{ matrix.os }}
-          path: ${{ matrix.files }}
+          # upload-artifact wants one pattern per line, not space-separated.
+          path: ${{ matrix.artifacts }}
           if-no-files-found: error
       - name: Attach to release
         if: startsWith(github.ref, 'refs/tags/')
