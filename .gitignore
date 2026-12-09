@@ -13,3 +13,4 @@ android/.idea/
 keystore.properties
 *.apk
 *.aab
+.claude/

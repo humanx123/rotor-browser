@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rotor Browser — Chromium con Tor y rotación de IP</title>
+<meta name="description" content="Navegador basado en Chromium con Tor integrado, rotación automática de IP y pools de VPN/proxy. Windows, Linux, macOS y Android.">
+<link rel="icon" href="icon.png">
+<style>
+  :root { --bg:#111216; --card:#1a1c22; --line:#2a2d36; --fg:#e8e9ee; --muted:#9aa0ad; --acc:#7c5cff; --acc2:#2ec4b6; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:960px; margin:0 auto; padding:56px 20px 72px; }
+  header { text-align:center; }
+  header img { width:96px; height:96px; border-radius:22px; }
+  h1 { font-size:2.6rem; margin:16px 0 6px; letter-spacing:-.02em; }
+  .lead { color:var(--muted); max-width:640px; margin:0 auto; font-size:1.1rem; }
+  .dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin:36px 0; }
+  .dl a { display:block; padding:18px; border:1px solid var(--line); border-radius:14px; background:var(--card); color:var(--fg); text-decoration:none; }
+  .dl a:hover { border-color:var(--acc); }
+  .dl strong { display:block; font-size:1.1rem; }
+  .dl span { color:var(--muted); font-size:.9rem; }
+  .dl a.main { background:linear-gradient(135deg,var(--acc),#5b8cff); border-color:transparent; }
+  .dl a.main span { color:#e9e6ff; }
+  h2 { margin-top:48px; font-size:1.5rem; }
+  ul.feat { padding-left:20px; }
+  ul.feat li { margin:6px 0; }
+  .shots { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; margin-top:20px; }
+  .shots figure { margin:0; }
+  .shots img { width:100%; border-radius:14px; border:1px solid var(--line); }
+  .shots figcaption { color:var(--muted); font-size:.9rem; margin-top:6px; text-align:center; }
+  .note { border-left:3px solid #e0a526; padding:10px 16px; background:#1d1a12; border-radius:6px; color:#e9dcc0; }
+  code { background:#22252d; padding:1px 6px; border-radius:5px; }
+  footer { margin-top:56px; color:var(--muted); font-size:.9rem; text-align:center; }
+  footer a, p a { color:var(--acc2); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="icon.png" alt="">
+    <h1>Rotor Browser</h1>
+    <p class="lead">Navegador basado en Chromium con <b>Tor integrado</b>, <b>rotación automática de la IP de salida</b> y <b>pools de VPN/proxy rotativos</b>. Sin instalar Tor aparte.</p>
+  </header>
+
+  <div class="dl">
+    <a class="main" href="https://github.com/humanx123/rotor-browser/releases/latest/download/RotorBrowser-1.0.0-win-x64.exe"><strong>Windows</strong><span>Instalador .exe · 10/11 x64</span></a>
+    <a href="https://github.com/humanx123/rotor-browser/releases/latest/download/RotorBrowser-1.0.0-android.apk"><strong>Android</strong><span>APK firmado · Android 7+</span></a>
+    <a href="https://github.com/humanx123/rotor-browser/releases/latest"><strong>Linux</strong><span>AppImage / .deb</span></a>
+    <a href="https://github.com/humanx123/rotor-browser/releases/latest"><strong>macOS</strong><span>.dmg (sin firmar: clic derecho → Abrir)</span></a>
+  </div>
+
+  <h2>Qué hace</h2>
+  <ul class="feat">
+    <li><b>Tor dentro de la app</b>: Tor Expert Bundle en escritorio, <code>tor-android</code> de Guardian Project en Android.</li>
+    <li><b>IP rotativa</b>: varios puertos SOCKS aislados (<code>IsolateDestAddr</code>); cambia de circuito con un temporizador o con el botón <b>New IP</b>.</li>
+    <li><b>Pools de VPN/proxy</b>: pega tus endpoints (<code>socks5://host:puerto</code>, <code>http://usuario:clave@host:puerto</code>) y el navegador los recorre.</li>
+    <li><b>Kill switch</b>: mientras el túnel no está listo, todo va a un proxy muerto. Nunca cae a tu conexión real.</li>
+    <li><b>Contra fugas</b>: WebRTC y QUIC desactivados, DNS remoto por el túnel, sin Safe Browsing ni métricas.</li>
+    <li><b>Nada se guarda</b>: cookies, caché e historial se borran al cerrar. <b>New identity</b> borra todo a mitad de sesión.</li>
+  </ul>
+
+  <h2>Probado en Android</h2>
+  <div class="shots">
+    <figure><img src="android-home.png" alt="Pantalla de inicio de Rotor en Android con Tor conectado"><figcaption>Tor conectado, 5 circuitos</figcaption></figure>
+    <figure><img src="android-check.png" alt="check.torproject.org confirma Tor, IP 45.66.35.39"><figcaption>check.torproject.org: Tor ✓</figcaption></figure>
+    <figure><img src="android-rotated.png" alt="Tras New IP, la IP pasa a 185.220.101.6"><figcaption>Tras <b>New IP</b>: salida nueva</figcaption></figure>
+  </div>
+
+  <h2>Límites</h2>
+  <p class="note">Rotor <b>no es el Tor Browser</b>. Envía el tráfico por Tor, pero Chromium deja una huella mayor que el Firefox endurecido de Tor Browser. Para uso de alto riesgo, usa el <a href="https://www.torproject.org/download/">Tor Browser oficial</a>.</p>
+
+  <footer>
+    Código abierto (MIT) · <a href="https://github.com/humanx123/rotor-browser">github.com/humanx123/rotor-browser</a><br>
+    Tor © The Tor Project · tor-android © Guardian Project
+  </footer>
+</main>
+</body>
+</html>

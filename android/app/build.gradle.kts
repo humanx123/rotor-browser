@@ -16,7 +16,9 @@ val keyProps = Properties().apply {
 
 android {
     namespace = "io.github.humanx123.rotorbrowser"
-    compileSdk = 36
+    // tor-android 0.4.9.x is built against Android 37.2
+    compileSdk = 37
+    compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "io.github.humanx123.rotorbrowser"
