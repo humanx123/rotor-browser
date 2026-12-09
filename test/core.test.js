@@ -60,7 +60,7 @@ function fakeSession() {
     proxies: [],
     async setProxy(cfg) { this.proxies.push(cfg); },
     async closeAllConnections() {},
-    async fetch() { throw new Error('offline'); }
+    async fetch() { return { json: async () => ({ IP: '203.0.113.9', IsTor: false }) }; }
   };
 }
 

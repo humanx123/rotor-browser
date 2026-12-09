@@ -1,10 +1,13 @@
 'use strict';
-const { app, BrowserWindow, WebContentsView, ipcMain, session, Menu, shell } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, session, Menu, shell, safeStorage } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { TorManager } = require('./tor');
 const { RotationEngine } = require('./rotation');
 const { SettingsStore } = require('./settings');
+const vpn = require('./vpn');
+const { parseProxy } = require('./settings');
+const { SocksAuthRelay } = require('./socks-relay');
 
 // ---- Chromium hardening (must run before 'ready') --------------------------
 app.commandLine.appendSwitch('force-webrtc-ip-handling-policy', 'disable_non_proxied_udp');
@@ -13,6 +16,9 @@ app.commandLine.appendSwitch('disable-quic'); // QUIC is UDP and would bypass SO
 app.commandLine.appendSwitch('dns-prefetch-disable');
 app.commandLine.appendSwitch('disable-features', 'DnsOverHttps,AsyncDns,NetworkPrediction,InterestFeedContentSuggestions');
 app.commandLine.appendSwitch('disable-background-networking');
+
+// Dev/CI only: isolated profile for self-tests.
+if (process.env.ROTOR_USER_DATA) app.setPath('userData', process.env.ROTOR_USER_DATA);
 
 if (!app.requestSingleInstanceLock()) app.quit();
 
@@ -30,6 +36,7 @@ const tabs = new Map(); // id -> { view, id }
 let activeId = null;
 let nextId = 1;
 let overlayOpen = false;
+let torRelay = null; // Tor over VPN: loopback relay Tor uses to reach the VPN server
 
 function torDir() {
   if (app.isPackaged) return path.join(process.resourcesPath, 'tor');
@@ -167,12 +174,41 @@ async function startNetwork() {
       await rotation.apply();
       return;
     }
+    stopTorRelay();
     await rotation.apply(); // blackhole until bootstrapped
-    await tor.start({ socksCount: s.torSocksPorts, bridges: s.bridges, exitCountry: s.exitCountry });
+    let upstreamProxy = null;
+    if (s.torViaVpn) {
+      await tor.stop();
+      send('tor-progress', { progress: 1, summary: 'Tor over VPN: finding a working VPN server…' });
+      const results = await vpn.testPool(s.proxies);
+      const best = results.filter((r) => r.ok === true).sort((a, b) => a.ms - b.ms)[0];
+      if (!best) {
+        // Never fall back to a direct Tor connection: the user asked to hide Tor behind the VPN.
+        send('tor-progress', {
+          progress: 0,
+          summary: s.proxies.length
+            ? 'Tor over VPN: no VPN server answered — traffic blocked'
+            : 'Tor over VPN: add VPN servers first — traffic blocked',
+          error: true
+        });
+        return;
+      }
+      torRelay = new SocksAuthRelay(parseProxy(best.line));
+      upstreamProxy = { host: '127.0.0.1', port: await torRelay.start() };
+      rotation.torVia = best.host;
+    }
+    await tor.start({ socksCount: s.torSocksPorts, bridges: s.bridges, exitCountry: s.exitCountry, upstreamProxy });
   } else {
     await tor.stop();
+    stopTorRelay();
     await rotation.apply();
   }
+}
+
+function stopTorRelay() {
+  torRelay?.stop();
+  torRelay = null;
+  if (rotation) rotation.torVia = null;
 }
 
 async function newIdentity() {
@@ -210,12 +246,14 @@ function registerIpc() {
   ipcMain.handle('settings:get', () => ({ ...settings.get(), torAvailable: tor.isAvailable(), version: app.getVersion() }));
   ipcMain.handle('settings:set', async (_e, patch) => {
     const before = settings.get();
-    const after = settings.set(patch);
+    const after = await settings.set(patch);
     const torChanged =
       before.mode !== after.mode ||
       before.exitCountry !== after.exitCountry ||
       before.torSocksPorts !== after.torSocksPorts ||
-      JSON.stringify(before.bridges) !== JSON.stringify(after.bridges);
+      JSON.stringify(before.bridges) !== JSON.stringify(after.bridges) ||
+      before.torViaVpn !== after.torViaVpn ||
+      (after.mode === 'tor' && after.torViaVpn && JSON.stringify(before.proxies) !== JSON.stringify(after.proxies));
     if (torChanged) await startNetwork();
     else await rotation.apply();
     for (const t of tabs.values()) {
@@ -223,6 +261,9 @@ function registerIpc() {
     }
     return after;
   });
+  ipcMain.handle('vpn:providers', () => vpn.providerList());
+  ipcMain.handle('vpn:build', (_e, opts) => vpn.buildPool(opts || {}));
+  ipcMain.handle('vpn:test', (_e, lines) => vpn.testPool(Array.isArray(lines) ? lines.slice(0, 100) : []));
   ipcMain.handle('open-external', (_e, url) => {
     if (/^https:\/\//.test(url)) shell.openExternal(url);
   });
@@ -231,7 +272,14 @@ function registerIpc() {
 // ---- App lifecycle ---------------------------------------------------------
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
-  settings = new SettingsStore(app.getPath('userData'));
+  // VPN passwords in the proxy pool are encrypted with the OS keystore (DPAPI / Keychain / libsecret).
+  const crypto = (await safeStorage.isAsyncEncryptionAvailable().catch(() => false))
+    ? {
+        encrypt: async (s) => (await safeStorage.encryptStringAsync(s)).toString('base64'),
+        decrypt: async (b) => (await safeStorage.decryptStringAsync(Buffer.from(b, 'base64'))).result
+      }
+    : null;
+  settings = await new SettingsStore(app.getPath('userData'), crypto).init();
   ses = session.fromPartition(PARTITION);
   ses.setUserAgent(userAgent());
   ses.setPermissionRequestHandler((_wc, permission, cb) => cb(['fullscreen', 'clipboard-sanitized-write'].includes(permission)));
@@ -303,6 +351,7 @@ app.on('second-instance', () => {
 app.on('window-all-closed', () => app.quit());
 app.on('before-quit', () => {
   rotation?.stop();
+  stopTorRelay();
   tor?.stop();
 });
 
@@ -313,17 +362,26 @@ async function selfTest() {
   const result = { ok: false };
   try {
     const t0 = Date.now();
-    while (!tor.ready && Date.now() - t0 < 180000) await wait(1000);
-    if (!tor.ready) throw new Error('Tor did not bootstrap in 180 s');
-    out(`tor ready in ${Math.round((Date.now() - t0) / 1000)} s, ports ${tor.socksPorts.join(',')}`);
+    const mode = settings.get().mode;
+    if (mode === 'tor') {
+      while (!tor.ready && Date.now() - t0 < 180000) await wait(1000);
+      if (!tor.ready) throw new Error('Tor did not bootstrap in 180 s');
+      out(`tor ready in ${Math.round((Date.now() - t0) / 1000)} s, ports ${tor.socksPorts.join(',')}`);
+    } else {
+      await wait(1500);
+      out(`mode ${mode}, route ${rotation.status().label}`);
+    }
     await rotation.checkIp();
     result.first = rotation.ip;
     out(`ip #1 ${JSON.stringify(rotation.ip)}`);
     await rotation.rotate('selftest');
     await rotation.checkIp();
+    // In VPN mode a dead server triggers failover; wait for the route to settle.
+    for (let i = 0; i < 30 && !rotation.ip?.address; i++) await wait(500);
     result.second = rotation.ip;
     out(`ip #2 ${JSON.stringify(rotation.ip)}`);
-    result.ok = !!(result.first?.isTor && result.second?.isTor);
+    result.route = rotation.status().label;
+    result.ok = mode === 'tor' ? !!(result.first?.isTor && result.second?.isTor) : !!(result.first?.address && result.second?.address);
   } catch (e) {
     result.error = e.message;
   }
@@ -340,6 +398,15 @@ async function selfTest() {
       await wait(2500);
       out(`page title: ${wc.getTitle()}`);
       fs.writeFileSync(shot.replace(/\.png$/, '-page.png'), (await wc.capturePage()).toPNG());
+      await win.webContents.executeJavaScript("document.getElementById('settingsBtn').click()");
+      await wait(1200);
+      fs.writeFileSync(shot.replace(/\.png$/, '-settings.png'), (await win.capturePage()).toPNG());
+      if (settings.get().mode === 'proxies') {
+        await win.webContents.executeJavaScript("document.getElementById('vpnTest').click()");
+        await wait(8000);
+        const lines = await win.webContents.executeJavaScript("[...document.querySelectorAll('#vpnResults li')].map(l => l.className + ' ' + l.textContent)");
+        out(`pool test: ${JSON.stringify(lines)}`);
+      }
     } catch (e) {
       out(`screenshot failed: ${e.message}`);
     }

@@ -41,6 +41,7 @@
         <legend>Route traffic through</legend>
         <label class="radio"><input type="radio" name="mode" value="tor" /> <b>Tor network</b> <small>Built-in Tor with automatic circuit rotation. Recommended.</small></label>
         <label class="radio"><input type="radio" name="mode" value="proxies" /> <b>VPN / proxy pool</b> <small>Rotate through your provider's SOCKS5 or HTTP endpoints.</small></label>
+        <label class="radio"><input type="radio" name="mode" value="torvpn" /> <b>Tor + VPN</b> <small>Tor over VPN: Tor connects through your VPN server, so your ISP only sees the VPN and Tor never sees your real IP. Slower, maximum privacy.</small></label>
         <label class="radio warn"><input type="radio" name="mode" value="direct" /> <b>Direct</b> <small>No protection. Your real IP is visible.</small></label>
       </fieldset>
 
@@ -61,7 +62,7 @@
         <label class="check"><input type="checkbox" id="blockWebRTC" /> Block WebRTC IP leaks</label>
       </fieldset>
 
-      <fieldset data-for="tor">
+      <fieldset data-for="tor torvpn">
         <legend>Tor</legend>
         <label>Isolated circuits (SOCKS ports)
           <input type="number" id="torSocksPorts" min="1" max="10" />
@@ -82,10 +83,33 @@
         <textarea id="bridgeCustom" rows="3" placeholder="obfs4 1.2.3.4:443 FINGERPRINT cert=… iat-mode=0"></textarea>
       </fieldset>
 
-      <fieldset data-for="proxies">
-        <legend>VPN / proxy pool (one per line)</legend>
-        <textarea id="proxies" rows="5" placeholder="socks5://10.64.0.1:1080&#10;http://user:pass@proxy.example.net:8080"></textarea>
-        <small>SOCKS5 endpoints must not require a password (Chromium limitation). HTTP proxies may use user:pass.</small>
+      <fieldset data-for="proxies torvpn">
+        <legend>VPN / proxy pool</legend>
+        <div class="wizard">
+          <div><b>VPN assistant</b> <small>Pick your provider and servers, paste its service credentials, and Rotor sets everything up.</small></div>
+          <label>Provider
+            <select id="vpnProvider"></select>
+          </label>
+          <div id="vpnServers" class="chips" role="group" aria-label="Servers"></div>
+          <div id="vpnCreds" class="row2">
+            <label>Service username <input id="vpnUser" autocomplete="off" spellcheck="false" /></label>
+            <label>Service password <input id="vpnPass" type="password" autocomplete="off" /></label>
+          </div>
+          <small id="vpnHelp"></small>
+          <div class="btnrow">
+            <button id="vpnAuto" class="primary" type="button">Set up automatically</button>
+            <button id="vpnHelpLink" class="action" type="button">Where do I find these?</button>
+          </div>
+        </div>
+        <label>Servers in the pool (one per line, rotated in order)
+          <textarea id="proxies" rows="5" placeholder="socks5://user:pass@nl.socks.nordhold.net:1080&#10;http://user:pass@proxy.example.net:8080"></textarea>
+        </label>
+        <div class="btnrow">
+          <button id="vpnTest" class="action" type="button">Test pool</button>
+          <button id="vpnPrune" class="action" type="button" hidden>Remove dead servers</button>
+        </div>
+        <ul id="vpnResults"></ul>
+        <small>SOCKS5 servers with a password go through a local relay on 127.0.0.1 (Chromium cannot log in to SOCKS5 itself). Passwords are stored encrypted with your OS account. If a server stops answering, Rotor moves to the next one.</small>
       </fieldset>
 
       <fieldset>

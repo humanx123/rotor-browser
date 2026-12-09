@@ -17,7 +17,9 @@ A Chromium-based privacy browser with **built-in Tor**, **automatic exit-IP rota
 
 - **Tor built in.** The official Tor binary ships inside the app (Expert Bundle on desktop, Guardian Project `tor-android` on Android). No Orbot or separate Tor install needed.
 - **Rotating exit IP.** Tor runs N isolated SOCKS ports (`IsolateDestAddr`). Rotation jumps to the next circuit and sends `NEWNYM`, on a timer (default 5 min) or with the **New IP** button.
-- **VPN / proxy pools.** Paste your provider's endpoints (`socks5://host:port`, `http://user:pass@host:port`) and the browser cycles through them.
+- **VPN assistant (desktop).** Settings ⚙ → *VPN / proxy pool*: pick NordVPN, Private Internet Access or Mullvad, tick servers, paste the provider's *service credentials* and press **Set up automatically**. Rotor builds the pool, tests every server through `check.torproject.org`, keeps the ones that answer and switches to VPN mode. Any provider with SOCKS5/HTTP endpoints also works by pasting `socks5://user:pass@host:port` lines.
+- **Password SOCKS5 support.** Chromium can't log in to SOCKS5, so authenticated servers go through a loopback relay (127.0.0.1 only) that does the RFC 1929 login; host names still resolve at the VPN (no DNS leak). VPN passwords are stored encrypted with the OS keystore (DPAPI / Keychain / libsecret). Dead servers are skipped automatically (failover).
+- **Tor + VPN (Tor over VPN).** Tor connects to its network *through* your VPN server: your ISP only sees the VPN, Tor's entry guard never sees your real IP, sites see a Tor exit. Rotor picks the fastest answering VPN server; if none answers, traffic stays blocked (no silent direct Tor).
 - **Fail-closed kill switch.** While the chosen tunnel is not ready, every request goes to a dead proxy (`127.0.0.1:1`). There is no silent fallback to your real connection.
 - **Leak protection.** WebRTC is disabled (desktop: `disable_non_proxied_udp`; Android: the RTC APIs are removed before page scripts run), QUIC is off, DNS resolves at the exit (SOCKS5 remote DNS), Safe Browsing and WebView metrics (which talk to Google outside the proxy) are off, the user agent hides device model.
 - **Nothing kept.** Cookies, cache and history live in memory / are wiped when the app closes. **New identity** wipes everything mid-session and switches exit.
@@ -54,7 +56,7 @@ Linux and macOS packages are built by GitHub Actions (`.github/workflows/release
 ## Limits — read before relying on it
 
 - Rotor is **not the Tor Browser**. It routes traffic through Tor, but Chromium has a larger fingerprint than Tor Browser's hardened Firefox. For high-risk use, use the official Tor Browser.
-- Chromium cannot authenticate to SOCKS proxies, so pool entries with a password must be HTTP(S) proxies.
+- VPN mode uses your provider's proxy (SOCKS5/HTTP) servers, not a system-wide WireGuard/OpenVPN tunnel: only the browser's traffic is protected.
 - Android needs a current *Android System WebView* (proxy override support). If it is missing, Rotor stays blocked instead of browsing unprotected.
 - Bridges are not yet available on Android (they need pluggable-transport binaries).
 

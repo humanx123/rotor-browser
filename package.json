@@ -1,7 +1,7 @@
 {
   "name": "rotor-browser",
   "productName": "Rotor Browser",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Chromium-based privacy browser with built-in Tor, automatic IP rotation and VPN/proxy pools.",
   "main": "src/main/main.js",
   "author": "humanx123",
@@ -14,7 +14,7 @@
   "scripts": {
     "start": "electron .",
     "fetch-tor": "node scripts/fetch-tor.mjs",
-    "test": "node --test test/",
+    "test": "node --test \"test/**/*.test.js\"",
     "dist:win": "node scripts/fetch-tor.mjs win x64 && electron-builder --win --x64 --publish never",
     "dist:linux": "node scripts/fetch-tor.mjs linux x64 && electron-builder --linux --x64 --publish never",
     "dist:mac": "node scripts/fetch-tor.mjs mac x64 && node scripts/fetch-tor.mjs mac arm64 && electron-builder --mac --x64 --arm64 --publish never"

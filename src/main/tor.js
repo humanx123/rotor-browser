@@ -49,7 +49,7 @@ class TorManager extends EventEmitter {
     return fs.existsSync(this.binary);
   }
 
-  buildTorrc({ bridges, exitCountry }) {
+  buildTorrc({ bridges, exitCountry, upstreamProxy }) {
     const lines = [
       `DataDirectory ${q(path.join(this.dataDir, 'data'))}`,
       ...this.socksPorts.map((p) => `SocksPort 127.0.0.1:${p} IsolateDestAddr`),
@@ -65,6 +65,10 @@ class TorManager extends EventEmitter {
     ];
     if (exitCountry && /^[a-z]{2}$/i.test(exitCountry)) {
       lines.push(`ExitNodes {${exitCountry.toLowerCase()}}`, 'StrictNodes 1');
+    }
+    if (upstreamProxy && upstreamProxy.port) {
+      // Tor over VPN. Always a loopback relay without password, so no VPN secret lands in torrc.
+      lines.push(`Socks5Proxy ${upstreamProxy.host}:${upstreamProxy.port}`);
     }
     lines.push(...this.bridgeConfig(bridges));
     return lines.join('\n') + '\n';

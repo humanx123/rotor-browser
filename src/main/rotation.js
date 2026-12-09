@@ -4,6 +4,7 @@
 // dead proxy instead of falling back to a direct connection.
 const { EventEmitter } = require('node:events');
 const { parseProxy } = require('./settings');
+const { RelayPool, needsRelay } = require('./socks-relay');
 
 const BLACKHOLE = 'socks5://127.0.0.1:1';
 
@@ -23,6 +24,8 @@ class RotationEngine extends EventEmitter {
     this.timer = null;
     this.current = { mode: 'none', label: 'Blocked', rule: BLACKHOLE };
     this.ip = null;
+    this.relays = new RelayPool();
+    this.failovers = 0;
   }
 
   activeProxy() {
@@ -37,19 +40,31 @@ class RotationEngine extends EventEmitter {
       const list = settings.proxies.map(parseProxy).filter(Boolean);
       if (!list.length) return { mode: 'none', label: 'No proxies configured — blocked', rule: BLACKHOLE };
       const p = list[this.proxyIndex % list.length];
-      return { mode: 'proxies', label: `Proxy ${(this.proxyIndex % list.length) + 1}/${list.length} · ${p.host}`, rule: proxyRule(p) };
+      return { mode: 'proxies', label: `Proxy ${(this.proxyIndex % list.length) + 1}/${list.length} · ${p.host}`, rule: proxyRule(p), proxy: p };
     }
     if (!this.tor.ready || !this.tor.socksPorts.length) {
       return { mode: 'none', label: 'Waiting for Tor — blocked', rule: BLACKHOLE };
     }
     const n = this.tor.socksPorts.length;
     const port = this.tor.socksPorts[this.torIndex % n];
-    return { mode: 'tor', label: `Tor circuit ${(this.torIndex % n) + 1}/${n}`, rule: `socks5://127.0.0.1:${port}` };
+    const via = this.torVia ? ` via VPN ${this.torVia}` : '';
+    return { mode: 'tor', label: `Tor circuit ${(this.torIndex % n) + 1}/${n}${via}`, rule: `socks5://127.0.0.1:${port}` };
   }
 
   async apply() {
     const settings = this.getSettings();
-    const next = this.ruleFor(settings);
+    let next = this.ruleFor(settings);
+    const pool = settings.mode === 'proxies' ? settings.proxies.map(parseProxy).filter(Boolean) : [];
+    this.relays.prune(pool.filter(needsRelay));
+    if (next.proxy && needsRelay(next.proxy)) {
+      // Chromium can't log in to SOCKS5: go through our loopback relay instead.
+      try {
+        const port = await this.relays.portFor(next.proxy);
+        next = { ...next, rule: `socks5://127.0.0.1:${port}`, label: `${next.label} 🔑` };
+      } catch (e) {
+        next = { mode: 'none', label: `Relay failed (${e.message}) — blocked`, rule: BLACKHOLE };
+      }
+    }
     await this.session.setProxy({
       mode: next.rule === 'direct://' ? 'direct' : 'fixed_servers',
       proxyRules: next.rule === 'direct://' ? undefined : next.rule,
@@ -67,6 +82,7 @@ class RotationEngine extends EventEmitter {
 
   async rotate(reason = 'manual') {
     const settings = this.getSettings();
+    if (reason !== 'failover') this.failovers = 0;
     if (settings.mode === 'tor' && this.tor.ready) {
       this.torIndex++;
       try {
@@ -104,9 +120,18 @@ class RotationEngine extends EventEmitter {
       const data = await res.json();
       if (this.ipToken !== token) return;
       this.ip = { address: data.IP, isTor: !!data.IsTor };
+      if (this.current.mode === 'proxies') this.failovers = 0;
     } catch (e) {
       if (this.ipToken !== token) return;
       this.ip = { address: null, error: e.message };
+      // Dead VPN server: move on to the next one, at most once around the pool.
+      const size = this.getSettings().proxies.length;
+      if (this.current.mode === 'proxies' && size > 1 && this.failovers < size - 1) {
+        this.failovers++;
+        this.emit('log', `Proxy ${this.current.proxy?.host} failed (${e.message}), trying next`);
+        this.emit('changed', this.status());
+        return this.rotate('failover');
+      }
     }
     this.emit('changed', this.status());
   }
@@ -124,6 +149,7 @@ class RotationEngine extends EventEmitter {
 
   stop() {
     clearTimeout(this.timer);
+    this.relays.stopAll();
   }
 }
 

@@ -11,7 +11,8 @@ const DEFAULTS = Object.freeze({
   proxies: [], // ['socks5://host:port', 'http://user:pass@host:port', ...]
   searchUrl: 'https://duckduckgo.com/?q=%s',
   clearOnRotate: false,
-  blockWebRTC: true
+  blockWebRTC: true,
+  torViaVpn: false // Tor over VPN: Tor reaches its network through the proxy pool
 });
 
 const MODES = new Set(['tor', 'proxies', 'direct']);
@@ -26,8 +27,11 @@ function parseProxy(line) {
   } catch {
     return null;
   }
-  const scheme = u.protocol.replace(':', '').toLowerCase();
+  let scheme = u.protocol.replace(':', '').toLowerCase();
+  if (scheme === 'socks5h') scheme = 'socks5'; // Chromium's socks5 already resolves DNS remotely
   if (!['http', 'https', 'socks4', 'socks5'].includes(scheme)) return null;
+  // Without a scheme ("junk") require an explicit host:port, like the Android parser.
+  if (!s.includes('://') && !u.port) return null;
   const port = Number(u.port || (scheme === 'https' ? 443 : scheme.startsWith('socks') ? 1080 : 80));
   if (!u.hostname || !(port > 0 && port < 65536)) return null;
   return {
@@ -55,25 +59,52 @@ function sanitize(input) {
   if (typeof s.searchUrl !== 'string' || !/^https:\/\/.+%s/.test(s.searchUrl)) s.searchUrl = DEFAULTS.searchUrl;
   s.clearOnRotate = !!s.clearOnRotate;
   s.blockWebRTC = s.blockWebRTC !== false;
+  s.torViaVpn = !!s.torViaVpn;
   return s;
 }
 
+/**
+ * crypto (optional) = { async encrypt(string) -> base64, async decrypt(base64) -> string }.
+ * When given, the proxy pool (which holds VPN passwords) is stored encrypted.
+ * Call `await store.init()` once before use to decrypt it.
+ */
 class SettingsStore {
-  constructor(dir) {
+  constructor(dir, crypto = null) {
     this.file = path.join(dir, 'settings.json');
+    this.crypto = crypto;
+    let raw = {};
     try {
-      this.data = sanitize(JSON.parse(fs.readFileSync(this.file, 'utf8')));
+      raw = JSON.parse(fs.readFileSync(this.file, 'utf8'));
     } catch {
-      this.data = sanitize({});
+      raw = {};
     }
+    this.encrypted = raw.proxiesEnc || null;
+    delete raw.proxiesEnc;
+    this.data = sanitize(raw);
+  }
+  async init() {
+    if (this.encrypted && this.crypto) {
+      try {
+        this.data = sanitize({ ...this.data, proxies: JSON.parse(await this.crypto.decrypt(this.encrypted)) });
+      } catch {
+        // Keystore changed (other user/machine): the pool can't be recovered.
+      }
+    }
+    this.encrypted = null;
+    return this;
   }
   get() {
     return JSON.parse(JSON.stringify(this.data));
   }
-  set(patch) {
+  async set(patch) {
     this.data = sanitize({ ...this.data, ...patch });
+    const out = { ...this.data };
+    if (this.crypto && out.proxies.length) {
+      out.proxiesEnc = await this.crypto.encrypt(JSON.stringify(out.proxies));
+      out.proxies = [];
+    }
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
-    fs.writeFileSync(this.file, JSON.stringify(this.data, null, 2));
+    fs.writeFileSync(this.file, JSON.stringify(out, null, 2));
     return this.get();
   }
 }
