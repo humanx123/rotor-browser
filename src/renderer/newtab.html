@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action https:" />
+  <title>New tab</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #0f1115; color: #e6e9ef; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    main { height: 100%; display: grid; place-content: center; text-align: center; gap: 22px; padding: 0 20px; }
+    img { width: 84px; height: 84px; margin: 0 auto; }
+    h1 { margin: 0; font-size: 30px; letter-spacing: -.5px; }
+    p { margin: 0; color: #8b93a3; max-width: 520px; line-height: 1.5; }
+    form { display: flex; width: min(560px, 90vw); margin: 0 auto; background: #161a21; border: 1px solid #2b3240; border-radius: 24px; overflow: hidden; }
+    form:focus-within { border-color: #7c5cff; }
+    input { flex: 1; background: none; border: 0; color: inherit; font: inherit; font-size: 16px; padding: 13px 18px; outline: none; }
+    button { background: #7c5cff; color: white; border: 0; font: inherit; font-weight: 600; padding: 0 20px; cursor: pointer; }
+    ul { list-style: none; padding: 0; margin: 0; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    li { background: #161a21; border: 1px solid #2b3240; border-radius: 999px; padding: 6px 12px; font-size: 13px; color: #b8bfcc; }
+    a { color: #a993ff; }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="icon.png" alt="" />
+    <h1>Rotor Browser</h1>
+    <p>Your traffic leaves through Tor or your VPN pool, and the exit IP rotates automatically. Cookies, cache and history live in memory only and are wiped when you close the app.</p>
+    <form action="https://duckduckgo.com/" method="get">
+      <input name="q" placeholder="Search privately with DuckDuckGo" autofocus aria-label="Search" />
+      <button type="submit">Search</button>
+    </form>
+    <ul>
+      <li>WebRTC leak protection</li>
+      <li>Remote DNS through the tunnel</li>
+      <li>QUIC disabled</li>
+      <li>Fail-closed kill switch</li>
+    </ul>
+    <p><a href="https://check.torproject.org/">Check my connection</a></p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self'; script-src 'self'" />
+  <title>Rotor Browser</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header id="chrome">
+    <div id="tabstrip">
+      <div id="tabs" role="tablist"></div>
+      <button id="newtab" class="icon" title="New tab (Ctrl+T)" aria-label="New tab">+</button>
+    </div>
+    <div id="toolbar">
+      <button id="back" class="icon" title="Back (Alt+←)" aria-label="Back">&#8592;</button>
+      <button id="forward" class="icon" title="Forward (Alt+→)" aria-label="Forward">&#8594;</button>
+      <button id="reload" class="icon" title="Reload (Ctrl+R)" aria-label="Reload">&#8635;</button>
+      <form id="addressForm">
+        <span id="lock" aria-hidden="true"></span>
+        <input id="address" spellcheck="false" autocomplete="off" placeholder="Search or enter address" aria-label="Address" />
+      </form>
+      <button id="netpill" class="pill" title="Connection status — click to check exit IP">
+        <span class="dot"></span><span id="netlabel">Starting…</span><span id="netip"></span>
+      </button>
+      <button id="rotate" class="action" title="Rotate IP now">&#10227; Rotate</button>
+      <button id="identity" class="action" title="New identity: wipe session, close tabs, new route (Ctrl+Shift+U)">New identity</button>
+      <button id="settingsBtn" class="icon" title="Settings" aria-label="Settings">&#9881;</button>
+    </div>
+    <div id="progress"><div id="progressBar"></div></div>
+  </header>
+
+  <section id="settings" hidden>
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Privacy &amp; routing</h2>
+        <button id="closeSettings" class="icon" aria-label="Close">&#10005;</button>
+      </div>
+
+      <fieldset>
+        <legend>Route traffic through</legend>
+        <label class="radio"><input type="radio" name="mode" value="tor" /> <b>Tor network</b> <small>Built-in Tor with automatic circuit rotation. Recommended.</small></label>
+        <label class="radio"><input type="radio" name="mode" value="proxies" /> <b>VPN / proxy pool</b> <small>Rotate through your provider's SOCKS5 or HTTP endpoints.</small></label>
+        <label class="radio warn"><input type="radio" name="mode" value="direct" /> <b>Direct</b> <small>No protection. Your real IP is visible.</small></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>IP rotation</legend>
+        <label>Rotate every
+          <select id="rotateSeconds">
+            <option value="0">Manual only</option>
+            <option value="60">1 minute</option>
+            <option value="180">3 minutes</option>
+            <option value="300">5 minutes</option>
+            <option value="600">10 minutes</option>
+            <option value="1800">30 minutes</option>
+            <option value="3600">1 hour</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="clearOnRotate" /> Clear cookies and site data on every rotation</label>
+        <label class="check"><input type="checkbox" id="blockWebRTC" /> Block WebRTC IP leaks</label>
+      </fieldset>
+
+      <fieldset data-for="tor">
+        <legend>Tor</legend>
+        <label>Isolated circuits (SOCKS ports)
+          <input type="number" id="torSocksPorts" min="1" max="10" />
+        </label>
+        <label>Exit country (2-letter code, empty = any)
+          <input id="exitCountry" maxlength="2" placeholder="e.g. de, nl, ch" />
+        </label>
+        <label class="check"><input type="checkbox" id="bridgesEnabled" /> Use bridges (for censored networks)</label>
+        <label>Bridge type
+          <select id="bridgeType">
+            <option value="obfs4">obfs4 (built-in)</option>
+            <option value="snowflake">Snowflake (built-in)</option>
+            <option value="webtunnel">WebTunnel (built-in)</option>
+            <option value="meek">meek (built-in)</option>
+            <option value="custom">Custom bridge lines</option>
+          </select>
+        </label>
+        <textarea id="bridgeCustom" rows="3" placeholder="obfs4 1.2.3.4:443 FINGERPRINT cert=… iat-mode=0"></textarea>
+      </fieldset>
+
+      <fieldset data-for="proxies">
+        <legend>VPN / proxy pool (one per line)</legend>
+        <textarea id="proxies" rows="5" placeholder="socks5://10.64.0.1:1080&#10;http://user:pass@proxy.example.net:8080"></textarea>
+        <small>SOCKS5 endpoints must not require a password (Chromium limitation). HTTP proxies may use user:pass.</small>
+      </fieldset>
+
+      <fieldset>
+        <legend>Search engine</legend>
+        <select id="searchUrl">
+          <option value="https://duckduckgo.com/?q=%s">DuckDuckGo</option>
+          <option value="https://search.brave.com/search?q=%s">Brave Search</option>
+          <option value="https://www.startpage.com/do/search?q=%s">Startpage</option>
+          <option value="https://www.mojeek.com/search?q=%s">Mojeek</option>
+        </select>
+      </fieldset>
+
+      <div class="panel-foot">
+        <span id="settingsMsg"></span>
+        <button id="saveSettings" class="primary">Save &amp; apply</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
