@@ -44,7 +44,7 @@
   </header>
 
   <div class="dl">
-    <a class="main" href="https://github.com/humanx123/rotor-browser/releases/latest/download/RotorBrowser-1.0.0-win-x64.exe"><strong>Windows</strong><span>Instalador .exe · 10/11 x64</span></a>
+    <a class="main" href="https://github.com/humanx123/rotor-browser/releases/latest/download/RotorBrowser-1.1.0-win-x64.exe"><strong>Windows</strong><span>Instalador .exe · 10/11 x64</span></a>
     <a href="https://github.com/humanx123/rotor-browser/releases/latest/download/RotorBrowser-1.0.0-android.apk"><strong>Android</strong><span>APK firmado · Android 7+</span></a>
     <a href="https://github.com/humanx123/rotor-browser/releases/latest"><strong>Linux</strong><span>AppImage / .deb</span></a>
     <a href="https://github.com/humanx123/rotor-browser/releases/latest"><strong>macOS</strong><span>.dmg (sin firmar: clic derecho → Abrir)</span></a>
@@ -54,7 +54,9 @@
   <ul class="feat">
     <li><b>Tor dentro de la app</b>: Tor Expert Bundle en escritorio, <code>tor-android</code> de Guardian Project en Android.</li>
     <li><b>IP rotativa</b>: varios puertos SOCKS aislados (<code>IsolateDestAddr</code>); cambia de circuito con un temporizador o con el botón <b>New IP</b>.</li>
-    <li><b>Pools de VPN/proxy</b>: pega tus endpoints (<code>socks5://host:puerto</code>, <code>http://usuario:clave@host:puerto</code>) y el navegador los recorre.</li>
+    <li><b>Asistente de VPN</b> (escritorio): elige NordVPN, PIA o Mullvad, pega tus credenciales de servicio y pulsa <i>Configurar automáticamente</i>; prueba cada servidor y deja solo los que responden. Contraseñas cifradas con el sistema.</li>
+    <li><b>Tor + VPN</b> (Tor sobre VPN): Tor entra a su red a través de tu VPN; tu proveedor de internet solo ve la VPN y Tor nunca ve tu IP real.</li>
+    <li><b>Pools de VPN/proxy</b>: también puedes pegar tus endpoints (<code>socks5://usuario:clave@host:puerto</code>) y el navegador los recorre, saltando los caídos.</li>
     <li><b>Kill switch</b>: mientras el túnel no está listo, todo va a un proxy muerto. Nunca cae a tu conexión real.</li>
     <li><b>Contra fugas</b>: WebRTC y QUIC desactivados, DNS remoto por el túnel, sin Safe Browsing ni métricas.</li>
     <li><b>Nada se guarda</b>: cookies, caché e historial se borran al cerrar. <b>New identity</b> borra todo a mitad de sesión.</li>
